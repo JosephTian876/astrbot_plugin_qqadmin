@@ -1,5 +1,9 @@
 # 更新日志
 
+## v3.4.3
+
+- 仓库迁移到 https://github.com/Zhalstar 账号下
+
 ## v3.4.2
 
 - 修复聊天指令「改名」把新昵称传到 target_id 导致 int("test") 报错的问题，对象仍从 @ 获取
