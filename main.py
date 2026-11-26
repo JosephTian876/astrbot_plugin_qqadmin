@@ -105,6 +105,7 @@ class QQAdminPlugin(Star):
     async def set_group_ban(self, event: AiocqhttpMessageEvent, ban_time=None):
         """禁言 <秒数> @群友"""
         if result := await self.normal.set_group_ban(event, ban_time):
+            event.stop_event()
             yield event.plain_result(result)
 
     @filter.command("解禁")
@@ -112,6 +113,7 @@ class QQAdminPlugin(Star):
     async def cancel_group_ban(self, event: AiocqhttpMessageEvent):
         """解禁 @群友"""
         if result := await self.normal.set_group_ban(event, ban_time=0):
+            event.stop_event()
             yield event.plain_result(result)
 
     @filter.command("全禁", alias={"全员禁言", "全员禁言"})
@@ -493,12 +495,10 @@ class QQAdminPlugin(Star):
                 perm_key="set_group_ban",
                 bot_perm=PermLevel.ADMIN,
             ):
-                yield error
-                return
-        if result := await self.normal.set_group_ban(
+                return error
+        return await self.normal.set_group_ban(
             event, ban_time=duration, target_id=user_id
-        ):
-            yield result
+        )
 
     @filter.llm_tool()
     async def llm_set_group_card(
@@ -521,12 +521,10 @@ class QQAdminPlugin(Star):
                 perm_key="set_group_card",
                 bot_perm=PermLevel.ADMIN,
             ):
-                yield error
-                return
-        if result := await self.normal.set_group_card(
+                return error
+        return await self.normal.set_group_card(
             event, target_id=target_id, target_card=target_card
-        ):
-            yield result
+        )
 
     @filter.llm_tool()
     async def llm_set_group_special_title(
@@ -549,12 +547,10 @@ class QQAdminPlugin(Star):
                 perm_key="set_group_special_title",
                 bot_perm=PermLevel.OWNER,
             ):
-                yield error
-                return
-        if result := await self.normal.set_group_special_title(
+                return error
+        return await self.normal.set_group_special_title(
             event, target_id=target_id, special_title=special_title
-        ):
-            yield result
+        )
 
     @filter.llm_tool()
     async def llm_set_group_whole_ban(
@@ -573,10 +569,8 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="whole_ban", bot_perm=PermLevel.ADMIN
             ):
-                yield error
-                return
-        if result := await self.normal.set_group_whole_ban(event, enable):
-            yield result
+                return error
+        return await self.normal.set_group_whole_ban(event, enable)
 
     @filter.llm_tool()
     async def llm_set_group_kick(
@@ -592,10 +586,8 @@ class QQAdminPlugin(Star):
         if error := await perm_manager.llm_perm_block(
             event, perm_key="set_group_kick", bot_perm=PermLevel.ADMIN
         ):
-            yield error
-            return
-        if result := await self.normal.set_group_kick(event, target_id=target_id):
-            yield result
+            return error
+        return await self.normal.set_group_kick(event, target_id=target_id)
 
     @filter.llm_tool()
     async def llm_set_group_block(
@@ -611,10 +603,8 @@ class QQAdminPlugin(Star):
         if error := await perm_manager.llm_perm_block(
             event, perm_key="set_group_block", bot_perm=PermLevel.ADMIN
         ):
-            yield error
-            return
-        if result := await self.normal.set_group_block(event, target_id=target_id):
-            yield result
+            return error
+        return await self.normal.set_group_block(event, target_id=target_id)
 
     @filter.llm_tool()
     async def llm_set_essence_msg(
@@ -635,12 +625,10 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="essence", bot_perm=PermLevel.ADMIN
             ):
-                yield error
-                return
-        if result := await self.normal.set_essence_msg(
+                return error
+        return await self.normal.set_essence_msg(
             event, enable=enable, message_id=message_id
-        ):
-            yield result
+        )
 
     @filter.llm_tool()
     async def llm_get_essence_msg_list(
@@ -657,10 +645,8 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="get_essence_msg_list", bot_perm=PermLevel.ADMIN
             ):
-                yield error
-                return
-        if result := await self.normal.get_essence_msg_list(event):
-            yield result
+                return error
+        return await self.normal.get_essence_msg_list(event)
 
     @filter.llm_tool()
     async def llm_set_group_name(
@@ -679,10 +665,8 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="set_group_name", bot_perm=PermLevel.ADMIN
             ):
-                yield error
-                return
-        if result := await self.normal.set_group_name(event, group_name):
-            yield result
+                return error
+        return await self.normal.set_group_name(event, group_name)
 
     @filter.llm_tool()
     async def llm_set_group_portrait(
@@ -701,10 +685,8 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="set_group_portrait", bot_perm=PermLevel.ADMIN
             ):
-                yield error
-                return
-        if result := await self.normal.set_group_portrait(event, image_url=image_url):
-            yield result
+                return error
+        return await self.normal.set_group_portrait(event, image_url=image_url)
 
     @filter.llm_tool()
     async def llm_send_group_notice(
@@ -725,12 +707,10 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="send_group_notice", bot_perm=PermLevel.ADMIN
             ):
-                yield error
-                return
-        if result := await self.notice.send_group_notice(
+                return error
+        return await self.notice.send_group_notice(
             event, content=content, image_url=image_url
-        ):
-            yield result
+        )
 
     @filter.llm_tool()
     async def llm_get_group_notice(
@@ -747,10 +727,8 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="get_group_notice", bot_perm=PermLevel.MEMBER
             ):
-                yield error
-                return
-        if result := await self.notice.get_group_notice(event):
-            yield result
+                return error
+        return await self.notice.get_group_notice(event)
 
     @filter.llm_tool()
     async def llm_upload_group_file(
@@ -769,10 +747,8 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="upload_group_file", bot_perm=PermLevel.MEMBER
             ):
-                yield error
-                return
-        if result := await self.file.upload_group_file(event, path):
-            yield result
+                return error
+        return await self.file.upload_group_file(event, path)
 
     @filter.llm_tool()
     async def llm_delete_group_file(
@@ -791,10 +767,8 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="delete_group_file", bot_perm=PermLevel.ADMIN
             ):
-                yield error
-                return
-        if result := await self.file.delete_group_file(event, path):
-            yield result
+                return error
+        return await self.file.delete_group_file(event, path)
 
     @filter.llm_tool()
     async def llm_view_group_file(
@@ -813,7 +787,5 @@ class QQAdminPlugin(Star):
             if error := await perm_manager.llm_perm_block(
                 event, perm_key="view_group_file", bot_perm=PermLevel.MEMBER
             ):
-                yield error
-                return
-        if result := await self.file.view_group_file(event, path):
-            yield result
+                return error
+        return await self.file.view_group_file(event, path)
