@@ -52,7 +52,6 @@ class NormalHandle:
                     if ban_time == 0
                     else f"禁言【{user_label}】失败"
                 )
-        event.stop_event()
         return "\n".join(results) if results else "未指定要禁言的用户"
 
     async def set_group_whole_ban(self, event: AiocqhttpMessageEvent, enable: bool):
