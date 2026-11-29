@@ -12,33 +12,44 @@ from astrbot.core.platform.sources.aiocqhttp.aiocqhttp_message_event import (
 
 
 async def get_nickname(event: AiocqhttpMessageEvent, user_id: int | str) -> str:
-    """获取指定群友的群昵称或 Q 名，群接口失败/空结果自动降级到陌生人资料"""
+    """Resolve a user's group card or QQ nickname.
+
+    Args:
+        event: OneBot event used to identify the group and bot connection.
+        user_id: QQ number to look up.
+
+    Returns:
+        The first usable name, or the QQ number when no name is available.
+    """
     user_id = int(user_id)
-    client = event.bot
+    fallback = str(user_id)
     group_id = event.get_group_id()
-    info = {}
+    self_id = event.get_self_id()
+    params = {"user_id": user_id}
+    if self_id:
+        params["self_id"] = int(self_id)
 
-    # 在群里就先试群资料，任何异常或空结果都跳过
+    lookups = []
     if group_id.isdigit():
-        try:
-            info = (
-                await client.get_group_member_info(
-                    group_id=int(group_id), user_id=user_id
-                )
-                or {}
-            )
-        except Exception:
-            pass
+        lookups.append(("get_group_member_info", {**params, "group_id": int(group_id)}))
+    lookups.append(("get_stranger_info", params))
 
-    # 群资料没拿到就降级到陌生人资料
-    if not info:
+    for action, lookup_params in lookups:
         try:
-            info = await client.get_stranger_info(user_id=user_id) or {}
-        except Exception:
-            pass
+            info = await event.bot.call_action(action, **lookup_params)
+        except Exception as exc:
+            logger.debug("Failed to look up QQ nickname via %s: %s", action, exc)
+            continue
+        if not isinstance(info, dict):
+            continue
 
-    # 依次取群名片、QQ 昵称、通用 nick，兜底数字 UID
-    return info.get("card") or info.get("nickname") or info.get("nick") or str(user_id)
+        # Some OneBot implementations return a profile with the QQ number as its name.
+        for field in ("card", "nickname", "nick"):
+            name = str(info.get(field) or "").strip()
+            if name and name != fallback:
+                return name
+
+    return fallback
 
 
 def get_ats(event: AiocqhttpMessageEvent) -> list[str]:
