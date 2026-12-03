@@ -1,5 +1,6 @@
 {
   "default": {
+    "collapsed": true,
     "description": "默认群配置",
     "hint": "这些配置项会作为默认群模板使用。具体群开启“跟随默认配置”后，会直接继承这里的设置；关闭后则保存自己的独立配置。",
     "obvious_hint": true,
@@ -150,6 +151,7 @@
     "default": "30~300"
   },
   "vote_ban": {
+    "collapsed": true,
     "description": "投票禁言配置",
     "hint": "用于投票禁言",
     "type": "object",
@@ -201,6 +203,7 @@
     "default": 50
   },
   "perms": {
+    "collapsed": true,
     "description": "指令权限管理",
     "hint": "设置各个命令的使用权限",
     "type": "object",
