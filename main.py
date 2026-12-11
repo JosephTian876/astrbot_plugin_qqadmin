@@ -3,6 +3,7 @@ import copy
 import re
 from typing import Any
 
+from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.provider import ProviderRequest
 from astrbot.api.star import Context, Star
@@ -542,19 +543,31 @@ class QQAdminPlugin(Star):
 
     @staticmethod
     def _is_private_chat_event(event: AstrMessageEvent) -> bool:
+        detection_failed = False
         get_message_type = getattr(event, "get_message_type", None)
         if callable(get_message_type):
             try:
-                if get_message_type() == MessageType.FRIEND_MESSAGE:
+                msg_type = get_message_type()
+                if msg_type == MessageType.FRIEND_MESSAGE:
                     return True
-            except Exception:
-                pass
+                if msg_type == MessageType.GROUP_MESSAGE:
+                    return False
+            except Exception as exc:
+                detection_failed = True
+                logger.warning("检测消息类型失败: %s", exc)
         is_private_chat = getattr(event, "is_private_chat", None)
         if callable(is_private_chat):
             try:
                 return bool(is_private_chat())
-            except Exception:
-                pass
+            except Exception as exc:
+                detection_failed = True
+                logger.warning("检测私聊状态失败: %s", exc)
+        message_obj = getattr(event, "message_obj", None)
+        if getattr(message_obj, "group_id", None):
+            return False
+        if detection_failed:
+            logger.warning("无法确认事件是否为群聊，按非群聊处理以隐藏群管 LLM 工具")
+            return True
         return False
 
     @filter.on_llm_request()
@@ -607,8 +620,8 @@ class QQAdminPlugin(Star):
         action: str,
         target_id: int | None = None,
         duration: int | None = None,
-        target_card: str = "",
-        special_title: str = "",
+        target_card: str | None = None,
+        special_title: str | None = None,
         enable: bool = True,
         need_auth: bool = True,
     ):
@@ -619,8 +632,8 @@ class QQAdminPlugin(Star):
             action(string): 操作类型，可选值：ban（禁言/解禁，需 target_id，可选 duration）、whole_ban（开启/关闭全员禁言，用 enable）、set_card（修改群昵称，需 target_id 与 target_card）、set_title（设置专属头衔，需 target_id 与 special_title）、kick（踢出群聊，需 target_id，强制鉴权）、block（踢出并拉黑，需 target_id，强制鉴权）。
             target_id(number): 目标用户QQ号（ban、set_card、set_title、kick、block 必填）。
             duration(number): 禁言持续时间（秒），仅 ban 使用；不填则使用群配置的随机禁言时长，填0表示取消禁言，范围0~86400。
-            target_card(string): 要设置的群昵称，仅 set_card 使用；留空表示清除群昵称。
-            special_title(string): 要设置的专属头衔，仅 set_title 使用；留空表示清除头衔。
+            target_card(string): 要设置的群昵称，仅 set_card 使用；显式传入空字符串 "" 表示清除群昵称。
+            special_title(string): 要设置的专属头衔，仅 set_title 使用；显式传入空字符串 "" 表示清除头衔。
             enable(boolean): 是否开启，仅 whole_ban 使用，默认 True。
             need_auth(boolean): 是否进行鉴权，机器人自行发起操作填 False，当前用户发起操作填 True（kick/block 始终强制鉴权）。
         """
@@ -673,10 +686,14 @@ class QQAdminPlugin(Star):
                 event, ban_time=parsed_duration, target_id=parsed_target_id
             )
         if normalized_action == "set_card":
+            if target_card is None:
+                return '未指定要设置的群昵称（如需清除请显式传入空字符串 ""）'
             return await self.normal.set_group_card(
                 event, target_id=parsed_target_id, target_card=target_card
             )
         if normalized_action == "set_title":
+            if special_title is None:
+                return '未指定要设置的专属头衔（如需清除请显式传入空字符串 ""）'
             return await self.normal.set_group_special_title(
                 event, target_id=parsed_target_id, special_title=special_title
             )
@@ -728,14 +745,15 @@ class QQAdminPlugin(Star):
             parsed_message_id, err = _parse_int_param(
                 message_id,
                 "message_id",
-                required=False,
+                required=True,
+                missing_message="未指定要设为精华的消息ID",
             )
             if err:
                 return err
             return await self.normal.set_essence_msg(
                 event,
                 enable=_coerce_bool_param(enable, default=True),
-                message_id=parsed_message_id if parsed_message_id is not None else "",
+                message_id=parsed_message_id,
             )
         if normalized_action == "list_essence":
             return await self.normal.get_essence_msg_list(event)

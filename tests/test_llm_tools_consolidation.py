@@ -284,6 +284,30 @@ async def test_moderation_forced_auth_blocks_kick_and_block_and_validates_params
     err = await plugin.qq_group_moderation(event, action="unknown_op")
     assert "不支持的操作" in err
 
+    # Omitted target_card / special_title must NOT silently clear member data
+    plugin.normal.set_group_card.reset_mock()
+    assert "未指定要设置的群昵称" in await plugin.qq_group_moderation(
+        event, action="set_card", target_id=12345
+    )
+    plugin.normal.set_group_card.assert_not_awaited()
+
+    plugin.normal.set_group_special_title.reset_mock()
+    assert "未指定要设置的专属头衔" in await plugin.qq_group_moderation(
+        event, action="set_title", target_id=12345
+    )
+    plugin.normal.set_group_special_title.assert_not_awaited()
+
+    # Explicit empty string still clears special_title
+    assert (
+        await plugin.qq_group_moderation(
+            event, action="set_title", target_id=12345, special_title=""
+        )
+        == "title_ok"
+    )
+    plugin.normal.set_group_special_title.assert_awaited_with(
+        event, target_id=12345, special_title=""
+    )
+
 
 @pytest.mark.asyncio
 async def test_assets_all_actions_parity_and_permissions(monkeypatch):
@@ -479,9 +503,23 @@ async def test_private_chat_hides_tools_without_mutating_global_registry_and_gro
         "qq_group_moderation",
     ]
 
+    # When both private-chat detection methods raise, fail closed (hide group tools) instead of leaking
+    def _boom():
+        raise RuntimeError("broken event")
+
+    broken_event = SimpleNamespace(get_message_type=_boom, is_private_chat=_boom)
+    broken_req = ProviderRequest(
+        prompt="hi",
+        system_prompt="static-system",
+        func_tool=shared_global_toolset,
+    )
+    await plugin.hide_group_tools_in_private_chat(broken_event, broken_req)
+    assert broken_req.func_tool is not shared_global_toolset
+    assert broken_req.func_tool.names() == ["web_search"]
+
 
 @pytest.mark.asyncio
-async def test_assets_permission_denial_and_optional_essence_reply_fallback(monkeypatch):
+async def test_assets_permission_denial_and_missing_essence_message_id_rejected(monkeypatch):
     main_mod, perm_mod = _load_plugin_module()
     plugin = _make_plugin(main_mod)
     event = _make_event(MessageType.GROUP_MESSAGE)
@@ -496,11 +534,10 @@ async def test_assets_permission_denial_and_optional_essence_reply_fallback(monk
 
     allow_mock = AsyncMock(return_value=None)
     monkeypatch.setattr(perm_mod.perm_manager, "llm_perm_block", allow_mock)
+    plugin.normal.set_essence_msg.reset_mock()
     assert (
         await plugin.qq_group_assets(event, action="set_essence", message_id=None)
-        == "essence_ok"
+        == "未指定要设为精华的消息ID"
     )
-    plugin.normal.set_essence_msg.assert_awaited_with(
-        event, enable=True, message_id=""
-    )
+    plugin.normal.set_essence_msg.assert_not_awaited()
 
